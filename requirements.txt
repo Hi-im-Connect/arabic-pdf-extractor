@@ -1,0 +1,5 @@
+docling>=2.0.0
+easyocr>=1.7.0
+pypdf>=4.0.0
+arabic-reshaper>=3.0.0
+python-bidi>=0.6.0
