@@ -12,7 +12,14 @@ A single-file Python script for extracting text from Arabic PDFs using [Docling]
 pip install -r requirements.txt
 ```
 
-> First OCR run downloads ~100MB of EasyOCR Arabic models automatically.
+**Arabic OCR requires Tesseract:**
+```bash
+# Arch Linux
+sudo pacman -S tesseract tesseract-data-ara
+
+# Ubuntu/Debian
+sudo apt install tesseract-ocr tesseract-ocr-ara
+```
 
 ## Usage
 

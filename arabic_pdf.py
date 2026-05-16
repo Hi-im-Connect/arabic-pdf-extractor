@@ -28,23 +28,33 @@ def fix_arabic(text: str) -> str:
     return get_display(reshaped)
 
 
-def extract(path: str, do_ocr: bool = False):
-    """Convert a PDF to a DoclingDocument, with optional Arabic OCR."""
+def extract(path: str, do_ocr: bool = False, pages: int | None = None):
+    """Convert a PDF to a DoclingDocument, with optional Arabic OCR and page limit."""
     from docling.datamodel.base_models import InputFormat
-    from docling.datamodel.pipeline_options import EasyOcrOptions, PdfPipelineOptions
+    from docling.datamodel.pipeline_options import PdfPipelineOptions, TesseractCliOcrOptions
     from docling.document_converter import DocumentConverter, PdfFormatOption
 
     pipeline_options = PdfPipelineOptions()
     pipeline_options.do_ocr = do_ocr
     if do_ocr:
-        pipeline_options.ocr_options = EasyOcrOptions(lang=["ar", "en"])
+        pipeline_options.ocr_options = TesseractCliOcrOptions(
+            lang=["ara", "eng"],
+            force_full_page_ocr=True,
+            psm=3,  # auto without OSD — avoids "Too few characters" failures
+        )
+        pipeline_options.images_scale = 2.0  # higher DPI for better OCR quality
 
     converter = DocumentConverter(
         format_options={
             InputFormat.PDF: PdfFormatOption(pipeline_options=pipeline_options)
         }
     )
-    result = converter.convert(path)
+
+    kwargs = {}
+    if pages is not None:
+        kwargs["page_range"] = (1, pages)
+
+    result = converter.convert(path, **kwargs)
     return result.document
 
 
@@ -101,12 +111,15 @@ def format_output(doc, fmt: str) -> str:
     raise ValueError(f"Unknown format: {fmt!r}. Choose: markdown, text, json")
 
 
-def process_file(path: str, fmt: str, no_ocr: bool) -> str | None:
+def process_file(path: str, fmt: str, no_ocr: bool, force_ocr: bool = False, pages: int | None = None) -> str | None:
     """Extract and format a single PDF. Returns None and prints a warning on failure."""
     try:
-        scanned = detect_scanned(path)
-        do_ocr = scanned and not no_ocr
-        doc = extract(path, do_ocr=do_ocr)
+        if force_ocr:
+            do_ocr = True
+        else:
+            scanned = detect_scanned(path)
+            do_ocr = scanned and not no_ocr
+        doc = extract(path, do_ocr=do_ocr, pages=pages)
         return format_output(doc, fmt)
     except Exception as exc:
         print(f"WARNING: skipping {path!r} — {exc}", file=sys.stderr)
@@ -134,6 +147,17 @@ def main(argv=None):
         action="store_true",
         help="Skip OCR even for scanned PDFs",
     )
+    parser.add_argument(
+        "--force-ocr",
+        action="store_true",
+        help="Force OCR on all pages, even if text is embedded (fixes broken Arabic fonts)",
+    )
+    parser.add_argument(
+        "--pages",
+        type=int,
+        metavar="N",
+        help="Only process first N pages",
+    )
     args = parser.parse_args(argv)
 
     missing = [f for f in args.files if not Path(f).exists()]
@@ -144,7 +168,7 @@ def main(argv=None):
 
     results = []
     for path in args.files:
-        output = process_file(path, fmt=args.format, no_ocr=args.no_ocr)
+        output = process_file(path, fmt=args.format, no_ocr=args.no_ocr, force_ocr=args.force_ocr, pages=args.pages)
         if output is not None:
             results.append(output)
 

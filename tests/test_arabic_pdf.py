@@ -244,7 +244,7 @@ def test_process_file_uses_ocr_when_scanned():
          patch("arabic_pdf.extract", return_value=mock_doc) as mock_extract, \
          patch("arabic_pdf.format_output", return_value=""):
         process_file("scanned.pdf", fmt="markdown", no_ocr=False)
-        mock_extract.assert_called_once_with("scanned.pdf", do_ocr=True)
+        mock_extract.assert_called_once_with("scanned.pdf", do_ocr=True, pages=None)
 
 
 def test_process_file_skips_ocr_when_no_ocr_flag_set():
@@ -253,7 +253,17 @@ def test_process_file_skips_ocr_when_no_ocr_flag_set():
          patch("arabic_pdf.extract", return_value=mock_doc) as mock_extract, \
          patch("arabic_pdf.format_output", return_value=""):
         process_file("scanned.pdf", fmt="markdown", no_ocr=True)
-        mock_extract.assert_called_once_with("scanned.pdf", do_ocr=False)
+        mock_extract.assert_called_once_with("scanned.pdf", do_ocr=False, pages=None)
+
+
+def test_process_file_force_ocr_bypasses_detection():
+    mock_doc = MagicMock()
+    with patch("arabic_pdf.detect_scanned") as mock_detect, \
+         patch("arabic_pdf.extract", return_value=mock_doc) as mock_extract, \
+         patch("arabic_pdf.format_output", return_value=""):
+        process_file("native.pdf", fmt="text", no_ocr=False, force_ocr=True)
+        mock_detect.assert_not_called()
+        mock_extract.assert_called_once_with("native.pdf", do_ocr=True, pages=None)
 
 
 def test_process_file_returns_none_on_corrupt_pdf():
@@ -310,4 +320,4 @@ def test_main_passes_no_ocr_flag(tmp_path):
     pdf.write_bytes(b"fake")
     with patch("arabic_pdf.process_file", return_value="ok") as mock_pf:
         main([str(pdf), "--no-ocr"])
-    mock_pf.assert_called_once_with(str(pdf), fmt="markdown", no_ocr=True)
+    mock_pf.assert_called_once_with(str(pdf), fmt="markdown", no_ocr=True, force_ocr=False, pages=None)
